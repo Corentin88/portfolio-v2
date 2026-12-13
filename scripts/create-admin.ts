@@ -5,6 +5,7 @@ import {
   adminEmailSchema,
   newAdminPasswordSchema,
 } from "@/features/auth/schemas";
+import { DomainError } from "@/lib/errors";
 import { createTerminalPrompt } from "./terminal-prompt";
 
 // Création du compte administrateur unique. Les identifiants sont saisis au
@@ -33,13 +34,13 @@ async function askValid<T>(
 }
 
 async function main(): Promise<void> {
-  if (!process.stdin.isTTY) {
-    throw new Error(
-      "Ce script doit être lancé dans un terminal interactif (aucune saisie redirigée).",
+  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+    throw new DomainError(
+      "Ce script exige un terminal interactif sans redirection de l'entrée ni de la sortie.",
     );
   }
   if ((await db.adminUser.count()) > 0) {
-    throw new Error(
+    throw new DomainError(
       "Un compte administrateur existe déjà : un seul compte est autorisé.",
     );
   }
@@ -64,7 +65,7 @@ async function main(): Promise<void> {
   await db.$transaction(async (tx) => {
     // Revérification dans la transaction : jamais deux comptes, même en cas d'exécution concurrente.
     if ((await tx.adminUser.count()) > 0) {
-      throw new Error("Un compte administrateur a été créé entre-temps.");
+      throw new DomainError("Un compte administrateur a été créé entre-temps.");
     }
     await tx.adminUser.create({
       data: {
@@ -80,13 +81,15 @@ async function main(): Promise<void> {
 }
 
 main()
-  .catch((error: unknown) => {
-    console.error(
-      `\nÉchec : ${error instanceof Error ? error.message : "erreur inconnue"}`,
-    );
-    process.exitCode = 1;
-  })
   .finally(async () => {
     terminal.close();
     await db.$disconnect();
+  })
+  .catch((error: unknown) => {
+    const message =
+      error instanceof DomainError
+        ? error.message
+        : "La création du compte a échoué. Vérifiez la base et son état avant de réessayer.";
+    console.error(message);
+    process.exitCode = 1;
   });

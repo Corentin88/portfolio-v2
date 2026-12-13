@@ -190,7 +190,7 @@ Scripts PowerShell 7 dans `scripts/docker/`, en lecture seule sur les données d
 - `restore-volumes.sh <dossier> [--with-state]` restaure les volumes sur un serveur Linux, après contrôle des archives ; il refuse d'écraser un volume non vide.
 - La base se restaure en important `portfolio_v2.sql.gz` dans une base vide (`gunzip -c portfolio_v2.sql.gz | mariadb … portfolio_v2`).
 
-`npm run media:audit` liste, sans rien modifier, les fichiers manquants ou orphelins du stockage des médias.
+`npm run media:audit` affiche le nombre de fichiers manquants ou orphelins du stockage des médias. Pour consulter les chemins, utiliser `npm run media:audit -- --details` dans un terminal opérateur privé.
 
 ## Scripts npm
 

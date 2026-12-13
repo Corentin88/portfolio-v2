@@ -12,12 +12,6 @@ import { writeMediaFiles } from "@/lib/media-storage";
 import { newDocumentKey, newImageKey, thumbnailKey } from "@/lib/media-keys";
 import { ADMIN, E2E_STORAGE, assertE2eDatabase } from "./e2e-env";
 
-const databaseUrl = process.env.DATABASE_URL ?? "";
-assertE2eDatabase(databaseUrl);
-if (!process.env.MEDIA_ROOT?.startsWith(E2E_STORAGE)) {
-  throw new Error("MEDIA_ROOT doit pointer vers storage/e2e.");
-}
-
 async function resetDatabase() {
   // Ordre imposé par les clés étrangères (Restrict).
   await db.versionScreenshot.deleteMany();
@@ -103,6 +97,11 @@ async function createCv() {
 }
 
 async function main() {
+  assertE2eDatabase(process.env.DATABASE_URL ?? "");
+  if (!process.env.MEDIA_ROOT?.startsWith(E2E_STORAGE)) {
+    throw new Error("MEDIA_ROOT doit pointer vers storage/e2e.");
+  }
+
   await rm(E2E_STORAGE, { recursive: true, force: true });
   await resetDatabase();
 
@@ -307,8 +306,10 @@ async function createMediaVolume() {
 }
 
 main()
-  .catch((error: unknown) => {
-    console.error(error);
+  .finally(() => db.$disconnect())
+  .catch(() => {
+    console.error(
+      "La préparation des données E2E a échoué. Vérifiez la base de test et le stockage des fixtures.",
+    );
     process.exitCode = 1;
-  })
-  .finally(() => db.$disconnect());
+  });
