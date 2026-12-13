@@ -78,6 +78,45 @@ test.describe("Accès à l'administration", () => {
 });
 
 test.describe("Projets et versions", () => {
+  test("l'édition attend que le formulaire soit hydraté", async ({ page }) => {
+    await login(page);
+    await page.goto("/admin/projets");
+    const projectPath = await page
+      .getByRole("link", { name: /Atlas Démo/ })
+      .first()
+      .getAttribute("href");
+    if (!projectPath) throw new Error("Lien d'édition du projet introuvable.");
+
+    const scripts = Promise.withResolvers<void>();
+    await page.route("**/_next/static/chunks/*.js", async (route) => {
+      await scripts.promise;
+      await route.continue();
+    });
+
+    const title = page.locator("#p-title");
+    const form = page.locator("form").filter({ has: title });
+    try {
+      await page.goto(projectPath, { waitUntil: "commit" });
+      await expect(form).toHaveAttribute("inert", "");
+    } finally {
+      scripts.resolve();
+    }
+
+    await expect(form).not.toHaveAttribute("inert", "");
+    const save = form.getByRole("button", { name: "Enregistrer le projet" });
+    await title.fill("Atlas Démo — saisie après hydratation");
+    await save.click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Atlas Démo — saisie après hydratation",
+    );
+
+    await title.fill("Atlas Démo");
+    await save.click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Atlas Démo",
+    );
+  });
+
   test("création, publication, modification, dépublication et suppressions", async ({
     page,
     request,
