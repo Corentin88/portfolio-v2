@@ -3,7 +3,7 @@
 # Aucun secret ici : toute la configuration est fournie à l'exécution (env_file du Compose).
 
 # Image épinglée par empreinte pour un build reproductible (mise à jour volontaire).
-ARG NODE_IMAGE=node:22-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee
+ARG NODE_IMAGE=node:22.24.0-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
 
 # ── 1. Dépendances (y compris dev : build et `prisma generate`) ──────────────
 FROM ${NODE_IMAGE} AS deps
@@ -30,8 +30,10 @@ FROM deps AS migrator
 RUN apt-get update && apt-get install -y --no-install-recommends openssl \
   && rm -rf /var/lib/apt/lists/*
 COPY prisma ./prisma
+# Prépare le moteur natif pendant le build. Le diff n'utilise aucune base.
+RUN ./node_modules/.bin/prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script >/dev/null
 USER node
-CMD ["npx", "prisma", "migrate", "deploy"]
+CMD ["./node_modules/.bin/prisma", "migrate", "deploy"]
 
 # ── 3. Exécution (cible par défaut : dernière étape) ─────────────────────────
 FROM ${NODE_IMAGE} AS runner

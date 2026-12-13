@@ -1,6 +1,9 @@
 # Secrets et configuration locale : jamais dans le contexte de build
 .env*
-!.env.example
+.npmrc
+.aws/
+.agents/
+.codex/
 
 # Données et états locaux (médias, compteurs, E2E) : fournis par les volumes
 storage/
