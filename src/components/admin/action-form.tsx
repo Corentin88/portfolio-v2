@@ -7,6 +7,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type FormEvent,
   type ReactNode,
 } from "react";
@@ -28,6 +29,8 @@ type FormContextValue = {
 };
 
 const FormContext = createContext<FormContextValue>({ pending: false });
+
+const subscribeToHydration = () => () => {};
 
 export function useActionFormContext(): FormContextValue {
   return use(FormContext);
@@ -57,6 +60,12 @@ export function ActionForm({
   const [state, formAction, pending] = useActionState<ActionState, FormData>(
     action,
     null,
+  );
+  // Une saisie avant l'hydratation peut disparaître quand React reprend le formulaire.
+  const hydrated = useSyncExternalStore(
+    subscribeToHydration,
+    () => true,
+    () => false,
   );
 
   const formRef = useRef<HTMLFormElement>(null);
@@ -106,6 +115,7 @@ export function ActionForm({
       id={id}
       action={formAction}
       onSubmit={onSubmit}
+      inert={!hydrated}
       noValidate
       className={className}
     >
