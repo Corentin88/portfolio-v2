@@ -193,9 +193,11 @@ async function main(): Promise<void> {
 }
 
 main()
+  .finally(() => db.$disconnect())
   .then(() => console.info("Seed terminé."))
-  .catch((error: unknown) => {
-    console.error("Échec du seed :", error);
+  .catch(() => {
+    console.error(
+      "Le seed Prisma a échoué. Vérifiez la connexion à la base et les migrations.",
+    );
     process.exitCode = 1;
-  })
-  .finally(() => db.$disconnect());
+  });
