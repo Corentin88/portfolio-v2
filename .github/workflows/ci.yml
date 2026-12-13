@@ -23,7 +23,7 @@ concurrency:
 env:
   NEXT_TELEMETRY_DISABLED: "1"
   # lib/db.ts exige une URL au chargement ; le build ne se connecte jamais.
-  DATABASE_URL: mysql://build:build@127.0.0.1:1/build_only
+  DATABASE_URL: mysql://127.0.0.1:1/build_only
 
 jobs:
   quality:
@@ -46,15 +46,32 @@ jobs:
     name: Build et démarrage des images Docker
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      CI_DB_HOST: db
+      CI_DB_PORT: "3306"
+      MARIADB_DATABASE: portfolio_v2_ci
+      MARIADB_USER: portfolio
     steps:
       - uses: actions/checkout@v5
       - run: docker build -t portfolio-v2:ci .
       - run: docker build --target migrator -t portfolio-v2-migrator:ci .
+      - &test_credentials
+        name: Générer et masquer les identifiants de test
+        run: |
+          set -euo pipefail
+          MARIADB_PASSWORD="$(openssl rand -hex 32)"
+          MARIADB_ROOT_PASSWORD="$(openssl rand -hex 32)"
+          AUTH_SECRET="$(openssl rand -hex 32)"
+          DATABASE_URL="mysql://$MARIADB_USER:$MARIADB_PASSWORD@$CI_DB_HOST:$CI_DB_PORT/$MARIADB_DATABASE"
+          for name in MARIADB_PASSWORD MARIADB_ROOT_PASSWORD AUTH_SECRET DATABASE_URL; do
+            printf '::add-mask::%s\n' "${!name}"
+            printf '%s=%s\n' "$name" "${!name}" >> "$GITHUB_ENV"
+          done
       - name: Démarrage du serveur sans base (healthcheck attendu en 503)
         run: |
-          docker run -d --name app -p 127.0.0.1:3000:3000 \
-            -e DATABASE_URL="mysql://ci:ci@127.0.0.1:1/ci_absente?connectTimeout=1000&acquireTimeout=2000" \
-            -e AUTH_SECRET=ci-secret-fictif-sans-valeur-reelle-0123456789 \
+          DATABASE_URL="mysql://127.0.0.1:1/ci_absente?connectTimeout=1000&acquireTimeout=2000" \
+            docker run -d --name app -p 127.0.0.1:3000:3000 \
+            -e DATABASE_URL -e AUTH_SECRET \
             portfolio-v2:ci
           for i in $(seq 1 30); do
             curl -fsS http://127.0.0.1:3000/robots.txt >/dev/null && break
@@ -63,24 +80,28 @@ jobs:
           curl -fsS http://127.0.0.1:3000/robots.txt
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/health)" = "503"
           test "$(docker exec app id -u)" = "1000"
-      - name: Migration et démarrage avec MariaDB dédiée
+      - name: Démarrer MariaDB sur le réseau de test
         run: |
           set -euo pipefail
           docker network create portfolio-ci
           docker run -d --name db --network portfolio-ci \
             --tmpfs /var/lib/mysql \
-            -e MARIADB_DATABASE=portfolio_v2_ci \
-            -e MARIADB_USER=portfolio -e MARIADB_PASSWORD=ci-fictif \
-            -e MARIADB_ROOT_PASSWORD=root-ci-fictif mariadb:12.3.4
+            -e MARIADB_DATABASE -e MARIADB_USER \
+            -e MARIADB_PASSWORD -e MARIADB_ROOT_PASSWORD mariadb:12.3.4
+      - &wait_for_database
+        name: Attendre MariaDB
+        run: |
           for i in $(seq 1 60); do
             docker exec db healthcheck.sh --connect --innodb_initialized && break
             sleep 1
           done
           docker exec db healthcheck.sh --connect --innodb_initialized
-          export DATABASE_URL="mysql://portfolio:ci-fictif@db:3306/portfolio_v2_ci"
+      - name: Migration et démarrage avec MariaDB dédiée
+        run: |
+          set -euo pipefail
           docker run --rm --network portfolio-ci -e DATABASE_URL portfolio-v2-migrator:ci
           docker run -d --name app-with-db --network portfolio-ci -p 127.0.0.1:3001:3000 \
-            -e DATABASE_URL -e AUTH_SECRET=ci-secret-fictif-sans-valeur-reelle-0123456789 \
+            -e DATABASE_URL -e AUTH_SECRET \
             portfolio-v2:ci
           for i in $(seq 1 60); do
             curl -fsS http://127.0.0.1:3001/api/health && break
@@ -98,23 +119,12 @@ jobs:
     needs: quality
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    services:
-      mariadb:
-        image: mariadb:12.3.4
-        env:
-          MARIADB_ROOT_PASSWORD: root-ci-fictif
-          MARIADB_DATABASE: portfolio_v2_e2e
-          MARIADB_USER: portfolio_v2
-          MARIADB_PASSWORD: ci-fictif
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="healthcheck.sh --connect --innodb_initialized"
-          --health-interval=5s --health-timeout=5s --health-retries=24
     env:
-      # Base suffixée _e2e (garde-fou de e2e/support/e2e-env.ts) : vidée puis remplie de données fictives.
-      E2E_DATABASE_URL: mysql://portfolio_v2:ci-fictif@127.0.0.1:3306/portfolio_v2_e2e
-      AUTH_SECRET: ci-secret-fictif-sans-valeur-reelle-0123456789
+      CI_DB_HOST: 127.0.0.1
+      CI_DB_PORT: "33306"
+      # Le suffixe _e2e est exigé par la préparation des données fictives.
+      MARIADB_DATABASE: portfolio_v2_e2e
+      MARIADB_USER: portfolio_v2
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -123,8 +133,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - *test_credentials
+      - name: Démarrer la base de test sur la boucle locale
+        run: |
+          docker run -d --name db --publish "$CI_DB_HOST:$CI_DB_PORT:3306" \
+            --tmpfs /var/lib/mysql \
+            -e MARIADB_DATABASE -e MARIADB_USER \
+            -e MARIADB_PASSWORD -e MARIADB_ROOT_PASSWORD mariadb:12.3.4
+      - *wait_for_database
       # Resend désactivé par e2eServerEnv() : aucun e-mail envoyé.
-      - run: npm run e2e
+      - run: E2E_DATABASE_URL="$DATABASE_URL" npm run e2e
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

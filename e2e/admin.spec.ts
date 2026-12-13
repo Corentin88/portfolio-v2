@@ -93,8 +93,10 @@ test.describe("Projets et versions", () => {
       await route.continue();
     });
 
-    const title = page.locator("#p-title");
-    const form = page.locator("form").filter({ has: title });
+    const form = page
+      .locator("form")
+      .filter({ has: page.locator("#p-title"), visible: true });
+    const title = form.locator("#p-title");
     try {
       await page.goto(projectPath, { waitUntil: "commit" });
       await expect(form).toHaveAttribute("inert", "");

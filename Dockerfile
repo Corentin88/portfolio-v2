@@ -20,7 +20,7 @@ COPY . .
 ENV NODE_ENV=production NEXT_OUTPUT=standalone
 # lib/db.ts valide DATABASE_URL au chargement ; le pool ne se connecte qu'à la
 # première requête. URL factice limitée à cette commande, absente de l'image finale.
-RUN DATABASE_URL="mysql://build:build@127.0.0.1:1/build_only" npm run build
+RUN DATABASE_URL="mysql://127.0.0.1:1/build_only" npm run build
 
 # ── Migrations (cible manuelle, jamais lancée au démarrage de l'application) ──
 #   docker build --target migrator -t portfolio-v2-migrator:local .
