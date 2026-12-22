@@ -6,6 +6,7 @@ import { PublicFooter } from "@/components/layout/public-footer";
 import { ScrollToHash } from "@/components/shared/scroll-to-hash";
 import { ContactSection } from "@/features/contact/components/contact-section";
 import { formatRetention } from "@/features/contact/retention";
+import { CatalogScrollMemory } from "@/features/projects/components/catalog-scroll-memory";
 import { ProjectsSection } from "@/features/projects/components/projects-section";
 import { getPublicProjectCatalog } from "@/features/projects/queries";
 import { HeroSection } from "@/features/site-settings/components/hero-section";
@@ -119,6 +120,7 @@ async function Home() {
         githubUrl={settings.githubUrl}
         linkedinUrl={settings.linkedinUrl}
       />
+      <CatalogScrollMemory />
       <ScrollToHash />
     </div>
   );

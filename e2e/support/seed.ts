@@ -163,8 +163,22 @@ async function main() {
     },
   });
 
+  // Hors compétences : seulement pour dépasser la limite de badges de l'en-tête.
+  const extraTechnologies = await Promise.all(
+    ["Next.js", "Prisma", "MariaDB", "Docker", "Playwright"].map((name) =>
+      db.technology.create({
+        data: { name, slug: name.toLowerCase().replace(/\W/g, "") },
+      }),
+    ),
+  );
+
   const category = await db.projectCategory.create({
     data: { name: "Web", slug: "web", position: 0 },
+  });
+
+  // Seconde catégorie : affiche les filtres du catalogue (au moins deux).
+  const mobileCategory = await db.projectCategory.create({
+    data: { name: "Mobile", slug: "mobile", position: 1 },
   });
 
   const shots: Awaited<ReturnType<typeof createImage>>[] = [];
@@ -190,6 +204,9 @@ async function main() {
           slug: `v${index + 1}`,
           label: `Version ${index + 1}`,
           description: `Description fictive de la version ${index + 1}.`,
+          // Liens propres à chaque version ; démo seulement en version 2.
+          sourceUrl: `https://example.com/atlas/v${index + 1}/source`,
+          demoUrl: index === 1 ? "https://example.com/atlas/v2/demo" : null,
           status: "PUBLISHED" as const,
           publishedAt: now,
           position: index,
@@ -202,6 +219,13 @@ async function main() {
             create: [
               { technologyId: typescript!.id, position: 0 },
               { technologyId: react!.id, position: 1 },
+              // Version 2 : 7 technologies, au-delà de la limite de 6.
+              ...(index === 1 ? extraTechnologies : []).map(
+                (technology, position) => ({
+                  technologyId: technology.id,
+                  position: position + 2,
+                }),
+              ),
             ],
           },
           screenshots: {
@@ -222,7 +246,7 @@ async function main() {
       status: "PUBLISHED",
       publishedAt: now,
       position: 1,
-      categoryId: category.id,
+      categoryId: mobileCategory.id,
       versions: {
         create: {
           slug: "v1",

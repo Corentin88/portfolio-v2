@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ArrowLeft } from "lucide-react";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { PublicHeader, type NavLink } from "@/components/layout/public-header";
+import { BackToCatalogLink } from "@/features/projects/components/back-to-catalog-link";
 import { ProjectDetail } from "@/features/projects/components/project-detail";
 import { getPublicProject } from "@/features/projects/queries";
 import { getPublicSiteSettings } from "@/features/site-settings/queries";
@@ -101,15 +101,17 @@ async function ProjectPageContent({ params, searchParams }: ProjectPageProps) {
         alwaysSolid
         contactHref={settings?.contactEmail ? "/#contact" : null}
       />
-      <main id="contenu" className="flex-1 px-4 pt-24 pb-16 sm:px-6 lg:pt-28">
-        <div className="mx-auto max-w-4xl">
-          <Link
-            href="/#projets"
-            className="inline-flex items-center gap-1.5 rounded-full py-1 font-mono text-[13px] text-sky-soft transition-colors hover:text-amber-brand focus-visible:ring-2 focus-visible:ring-amber-brand focus-visible:outline-none"
-          >
+      <main
+        id="contenu"
+        className="flex-1 px-4 pt-24 pb-16 sm:px-6 lg:px-8 lg:pt-28"
+      >
+        {/* Large (1 440 px) pour les captures et le comparateur ; les textes
+            gardent leur propre largeur maximale dans la fiche. */}
+        <div className="mx-auto max-w-360">
+          <BackToCatalogLink className="inline-flex items-center gap-1.5 rounded-full py-1 font-mono text-[13px] text-sky-soft transition-colors hover:text-amber-brand focus-visible:ring-2 focus-visible:ring-amber-brand focus-visible:outline-none">
             <ArrowLeft className="size-4" aria-hidden="true" />
             Tous les projets
-          </Link>
+          </BackToCatalogLink>
           <article className="mt-4 overflow-hidden rounded-2xl border border-border bg-card shadow-xl shadow-royal/10">
             <ProjectDetail
               project={project}

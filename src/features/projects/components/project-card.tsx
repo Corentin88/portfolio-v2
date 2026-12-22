@@ -40,7 +40,6 @@ export function ProjectCard({ project }: { project: ProjectCardData }) {
             portant le même nom accessible. */}
         <Link
           href={href}
-          scroll={false}
           tabIndex={-1}
           aria-hidden="true"
           className="absolute inset-0 z-[1] flex flex-col items-center justify-center gap-2 bg-navy-deep/80 opacity-0 backdrop-blur-[2px] transition-opacity duration-300 group-hover:opacity-100"
@@ -97,7 +96,6 @@ export function ProjectCard({ project }: { project: ProjectCardData }) {
         ) : null}
         <Link
           href={href}
-          scroll={false}
           aria-label={`Découvrir le projet ${project.title}`}
           className="mt-4 inline-flex items-center gap-1.5 self-start rounded-full py-1 font-mono text-[13px] font-medium text-amber-brand transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-amber-brand focus-visible:outline-none"
         >

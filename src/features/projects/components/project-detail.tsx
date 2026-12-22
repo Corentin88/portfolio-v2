@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
   GitBranch,
   Maximize2,
   Plus,
@@ -15,9 +14,9 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { GithubIcon } from "@/components/shared/brand-icons";
 import { ProjectBadge } from "@/features/projects/components/project-badge";
 import { GeneratedCover } from "@/features/projects/components/project-cover";
+import { ProjectVersionActions } from "@/features/projects/components/project-version-actions";
 import { useModalDialog } from "@/components/shared/use-modal-dialog";
 import {
   comparePair,
@@ -28,8 +27,15 @@ import {
 } from "@/features/projects/public-view";
 import { cn } from "@/lib/utils";
 
+// min-h-11 : zone tactile de 44 px sur mobile.
 const pillClass =
-  "rounded-full px-4 py-1.5 font-mono text-xs font-medium transition-all focus-visible:ring-2 focus-visible:ring-amber-brand focus-visible:outline-none sm:text-[13px]";
+  "min-h-11 shrink-0 rounded-full px-4 py-1.5 font-mono text-xs font-medium transition-all focus-visible:ring-2 focus-visible:ring-amber-brand focus-visible:outline-none sm:min-h-0 sm:text-[13px]";
+
+const kickerClass =
+  "font-mono text-[11px] tracking-widest text-amber-brand uppercase";
+
+const categoryClass =
+  "font-mono text-[11px] tracking-wider text-muted-foreground uppercase";
 
 const roundButtonClass =
   "flex size-9 items-center justify-center rounded-full bg-panel-dark/70 text-white backdrop-blur-sm transition-colors hover:bg-panel-dark focus-visible:ring-2 focus-visible:ring-amber-vivid focus-visible:outline-none";
@@ -39,11 +45,7 @@ function cycle(index: number, delta: number, length: number): number {
 }
 
 function Kicker({ children }: { children: ReactNode }) {
-  return (
-    <p className="font-mono text-[11px] tracking-widest text-amber-brand uppercase">
-      {children}
-    </p>
-  );
+  return <p className={kickerClass}>{children}</p>;
 }
 
 function versionCaption(version: PublicVersion): string {
@@ -93,7 +95,9 @@ function Shot({
       alt={image.alt}
       unoptimized
       priority={priority}
-      className="absolute inset-0 size-full object-cover object-top"
+      // contain : ratio naturel conservé, rien n'est rogné (captures verticales,
+      // panoramiques ou pages longues) ; le détail se consulte en plein écran.
+      className="absolute inset-0 size-full object-contain"
     />
   );
 }
@@ -146,8 +150,10 @@ function Gallery({
   const shots = version.screenshots;
   const current = shots[Math.min(index, shots.length - 1)];
 
+  // Largeur plafonnée pour que le cadre 16/9 tienne dans la hauteur de l'écran
+  // (portable 1366 × 768), tout en occupant la largeur sur grand écran.
   return (
-    <figure>
+    <figure className="mx-auto max-w-[min(100%,calc((100dvh-11rem)*16/9))]">
       <div className="relative aspect-video overflow-hidden rounded-2xl border border-border bg-muted shadow-lg shadow-royal/10">
         {current ? (
           <>
@@ -243,7 +249,7 @@ function CompareView({
   const pairCount = Math.min(from.screenshots.length, to.screenshots.length);
 
   return (
-    <figure>
+    <figure aria-label={`Comparaison entre ${from.label} et ${to.label}`}>
       <div className="grid gap-4 lg:grid-cols-2">
         {[from, to].map((version) => {
           const shot =
@@ -301,11 +307,6 @@ function CompareView({
           </span>
         </div>
       ) : null}
-      <figcaption className="mt-4 rounded-xl border border-dashed border-border px-4 py-3 text-xs leading-relaxed text-muted-foreground">
-        Comparaison entre {from.label} et {to.label}. Sur grand écran, les
-        captures s&apos;affichent côte à côte ; sur mobile, l&apos;une sous
-        l&apos;autre.
-      </figcaption>
     </figure>
   );
 }
@@ -328,10 +329,13 @@ function Lightbox({
   const shots = version.screenshots;
   const shot = shots[Math.min(index, shots.length - 1)];
 
-  // Défilement déjà bloqué par la modale projet, ou inutile sur la page dédiée.
+  // Fond inerte (dialogue modal) : inutile de bloquer aussi le défilement de la page.
   useModalDialog(ref, { lockScroll: false });
 
   if (!shot) return null;
+  // Capture verticale ou page longue : pleine largeur et défilement vertical,
+  // plutôt qu'une miniature illisible réduite à la hauteur de l'écran.
+  const tall = shot.height > shot.width * 1.2;
 
   return (
     <dialog
@@ -346,19 +350,38 @@ function Lightbox({
         if (event.key === "ArrowLeft") setIndex(cycle(index, -1, shots.length));
         if (event.key === "ArrowRight") setIndex(cycle(index, 1, shots.length));
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-5xl rounded-2xl border border-white/10 bg-panel-dark p-2 text-white backdrop:bg-black/80 sm:p-3"
+      className="m-auto w-[calc(100%-2rem)] max-w-7xl rounded-2xl border border-white/10 bg-panel-dark p-2 text-white backdrop:bg-black/80 sm:p-3"
     >
       <div className="relative">
-        <div className="flex min-h-40 items-center justify-center overflow-hidden rounded-xl bg-black/40">
-          <Image
-            src={shot.src}
-            width={shot.width}
-            height={shot.height}
-            alt={shot.alt}
-            unoptimized
-            className="max-h-[72vh] w-full object-contain"
-          />
-        </div>
+        {tall ? (
+          <div
+            // Zone défilante atteignable au clavier (flèches haut/bas).
+            tabIndex={0}
+            role="region"
+            aria-label="Capture défilante"
+            className="max-h-[80dvh] overflow-y-auto overscroll-contain rounded-xl bg-black/40 focus-visible:ring-2 focus-visible:ring-amber-vivid focus-visible:outline-none"
+          >
+            <Image
+              src={shot.src}
+              width={shot.width}
+              height={shot.height}
+              alt={shot.alt}
+              unoptimized
+              className="h-auto w-full"
+            />
+          </div>
+        ) : (
+          <div className="flex min-h-40 items-center justify-center overflow-hidden rounded-xl bg-black/40">
+            <Image
+              src={shot.src}
+              width={shot.width}
+              height={shot.height}
+              alt={shot.alt}
+              unoptimized
+              className="max-h-[75dvh] w-full object-contain"
+            />
+          </div>
+        )}
         <button
           type="button"
           onClick={() => ref.current?.close()}
@@ -398,72 +421,85 @@ function Lightbox({
 }
 
 function VersionBody({ version }: { version: PublicVersion }) {
+  const hasFeatures = version.features.length > 0;
   return (
     <>
-      <section aria-label="À propos de cette version">
-        <Kicker>{"// à propos"}</Kicker>
-        <div className="mt-3 space-y-3 text-base leading-relaxed text-sky-soft">
-          {version.description
-            .split(/\n\s*\n/)
-            .filter((paragraph) => paragraph.trim())
-            .map((paragraph, index) => (
-              <p key={index} className="whitespace-pre-line">
-                {paragraph.trim()}
+      {/* Grand écran : récit à gauche, fonctionnalités à droite, pour garder des
+          lignes lisibles malgré la largeur de la fiche. */}
+      <div
+        className={cn(
+          "space-y-7",
+          hasFeatures &&
+            "lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-10 lg:space-y-0",
+        )}
+      >
+        <div className="space-y-7">
+          <section aria-label="À propos de cette version">
+            <Kicker>{"// à propos"}</Kicker>
+            <div className="mt-3 max-w-4xl space-y-3 text-base leading-relaxed text-sky-soft">
+              {version.description
+                .split(/\n\s*\n/)
+                .filter((paragraph) => paragraph.trim())
+                .map((paragraph, index) => (
+                  <p key={index} className="whitespace-pre-line">
+                    {paragraph.trim()}
+                  </p>
+                ))}
+            </div>
+          </section>
+
+          {version.improvements.length > 0 ? (
+            <section
+              aria-label="Améliorations de cette version"
+              className="rounded-2xl border border-amber-brand/30 bg-amber-brand/[0.07] p-5"
+            >
+              <p className="flex items-center gap-2 font-mono text-[11px] tracking-widest text-amber-brand uppercase">
+                <Sparkles className="size-4" aria-hidden="true" />
+                Ce qui change dans cette version
               </p>
-            ))}
+              <ul className="mt-3.5 space-y-2.5">
+                {version.improvements.map((improvement, index) => (
+                  <li
+                    key={index}
+                    className="flex items-start gap-2.5 text-sm leading-relaxed text-foreground"
+                  >
+                    <Plus
+                      className="mt-0.5 size-4 shrink-0 text-amber-brand"
+                      aria-hidden="true"
+                    />
+                    {improvement}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
         </div>
-      </section>
 
-      {version.improvements.length > 0 ? (
-        <section
-          aria-label="Améliorations de cette version"
-          className="rounded-2xl border border-amber-brand/30 bg-amber-brand/[0.07] p-5"
-        >
-          <p className="flex items-center gap-2 font-mono text-[11px] tracking-widest text-amber-brand uppercase">
-            <Sparkles className="size-4" aria-hidden="true" />
-            Ce qui change dans cette version
-          </p>
-          <ul className="mt-3.5 space-y-2.5">
-            {version.improvements.map((improvement, index) => (
-              <li
-                key={index}
-                className="flex items-start gap-2.5 text-sm leading-relaxed text-foreground"
-              >
-                <Plus
-                  className="mt-0.5 size-4 shrink-0 text-amber-brand"
-                  aria-hidden="true"
-                />
-                {improvement}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {version.features.length > 0 ? (
-        <section aria-label="Fonctionnalités principales">
-          <Kicker>{"// fonctionnalités clés"}</Kicker>
-          <ul className="mt-3.5 grid gap-2.5 sm:grid-cols-2">
-            {version.features.map((feature, index) => (
-              <li
-                key={index}
-                className="flex items-start gap-2.5 rounded-xl border border-border bg-foreground/[0.04] px-3.5 py-2.5 text-sm leading-relaxed text-sky-soft"
-              >
-                <CheckCircle2
-                  className="mt-0.5 size-4 shrink-0 text-link"
-                  aria-hidden="true"
-                />
-                {feature}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+        {hasFeatures ? (
+          <section aria-label="Fonctionnalités principales">
+            <Kicker>{"// fonctionnalités clés"}</Kicker>
+            <ul className="mt-3.5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
+              {version.features.map((feature, index) => (
+                <li
+                  key={index}
+                  className="flex items-start gap-2.5 rounded-xl border border-border bg-foreground/[0.04] px-3.5 py-2.5 text-sm leading-relaxed text-sky-soft"
+                >
+                  <CheckCircle2
+                    className="mt-0.5 size-4 shrink-0 text-link"
+                    aria-hidden="true"
+                  />
+                  {feature}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+      </div>
 
       {version.challenges.length > 0 ? (
         <section aria-label="Difficultés techniques et solutions">
           <Kicker>{"// difficultés & solutions"}</Kicker>
-          <ul className="mt-3.5 space-y-3">
+          <ul className="mt-3.5 grid gap-3 lg:grid-cols-2">
             {version.challenges.map((challenge, index) => (
               <li
                 key={index}
@@ -502,95 +538,21 @@ function VersionBody({ version }: { version: PublicVersion }) {
   );
 }
 
-function VersionFooter({
-  project,
-  version,
-}: {
-  project: PublicProjectDetail;
-  version: PublicVersion;
-}) {
-  const hasLinks = Boolean(version.sourceUrl || version.demoUrl);
-  if (version.technologies.length === 0 && !hasLinks) return null;
-
-  return (
-    <div className="flex flex-col gap-5 border-t border-border pt-6 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
-      {version.technologies.length > 0 ? (
-        <div>
-          <Kicker>{"// technologies"}</Kicker>
-          <ul
-            aria-label={`Technologies de ${project.title} — ${version.label}`}
-            className="mt-3 flex flex-wrap gap-1.5"
-          >
-            {version.technologies.map((technology) => (
-              <li
-                key={technology}
-                className="rounded-full border border-foreground/15 bg-foreground/5 px-2.5 py-0.5 font-mono text-[11px] text-sky-soft/90"
-              >
-                {technology}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : (
-        <span />
-      )}
-
-      {hasLinks ? (
-        <div className="flex flex-wrap gap-3">
-          {version.sourceUrl ? (
-            <a
-              href={version.sourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-10 items-center rounded-full border border-border bg-foreground/5 px-4 text-sm font-medium text-foreground transition-colors hover:border-foreground/40 hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-amber-brand focus-visible:outline-none"
-            >
-              <GithubIcon className="mr-1.5 size-4" />
-              Code source
-              <span className="sr-only"> (nouvel onglet)</span>
-            </a>
-          ) : null}
-          {version.demoUrl ? (
-            <a
-              href={version.demoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-10 items-center rounded-full bg-amber-vivid px-4 text-sm font-semibold text-amber-ink transition-colors hover:bg-amber-vivid/90 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
-            >
-              <ExternalLink className="mr-1.5 size-4" aria-hidden="true" />
-              Voir la démo
-              <span className="sr-only"> (nouvel onglet)</span>
-            </a>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 type ProjectDetailProps = {
   project: PublicProjectDetail;
   /** Version demandée dans l'URL (?version=v2) ; par défaut la plus récente. */
   initialVersion?: string | null;
   titleId: string;
-  /** h1 sur la page dédiée, h2 dans la modale (titre de dialogue). */
-  titleAs?: "h1" | "h2";
-  /** Bouton de fermeture de la modale, placé dans l'en-tête. */
-  headerAction?: ReactNode;
-  /** En-tête collant (modale défilante). */
-  stickyHeader?: boolean;
 };
 
 /**
- * Fiche d'un projet (page et modale) : onglets de version, galerie ou
- * comparaison, lightbox, puis contenus de la version choisie.
+ * Fiche d'un projet (page /projets/[slug]) : identité et versions, liens et
+ * technologies, galerie ou comparaison, lightbox, puis contenus de la version.
  */
 export function ProjectDetail({
   project,
   initialVersion,
   titleId,
-  titleAs: Title = "h1",
-  headerAction,
-  stickyHeader = false,
 }: ProjectDetailProps) {
   const [versionSlug, setVersionSlug] = useState(
     () => pickVersion(project.versions, initialVersion)?.slug,
@@ -613,44 +575,38 @@ export function ProjectDetail({
     const url = new URL(window.location.href);
     url.searchParams.set("version", slug);
     window.history.replaceState(window.history.state, "", url);
-    topRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    topRef.current?.scrollIntoView({
+      block: "nearest",
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
   };
 
   return (
-    <div ref={topRef}>
-      <div
-        className={cn(
-          "border-b border-border px-5 pt-5 pb-4 sm:px-7",
-          stickyHeader &&
-            "sticky top-0 z-20 rounded-t-2xl bg-card/95 backdrop-blur-md",
-        )}
-      >
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            {project.context ? (
-              <p className="font-mono text-[11px] tracking-widest text-amber-brand uppercase">
-                {project.context}
-              </p>
-            ) : null}
-            <Title
-              id={titleId}
-              className="mt-1.5 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
-            >
-              {project.title}
-            </Title>
-            <p className="mt-1 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
-              {project.category.name}
-            </p>
-            {project.badgeLabel ? (
-              <ProjectBadge
-                label={project.badgeLabel}
-                tone={project.badgeTone}
-                placement="surface"
-                className="mt-2.5"
-              />
-            ) : null}
-          </div>
-          {headerAction}
+    // scroll-mt : au changement de version, le haut de fiche ne passe pas sous
+    // l'en-tête fixe du site.
+    <div ref={topRef} className="scroll-mt-24">
+      <div className="border-b border-border px-5 pt-5 pb-4 sm:px-7 lg:px-10 lg:pt-7 lg:pb-6">
+        {project.context ? (
+          <p className={cn(kickerClass, "mb-1.5")}>{project.context}</p>
+        ) : null}
+        <h1
+          id={titleId}
+          className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
+        >
+          {project.title}
+        </h1>
+        <div className="mt-1 flex flex-col items-start gap-2.5">
+          <p className={categoryClass}>{project.category.name}</p>
+          {project.badgeLabel ? (
+            <ProjectBadge
+              label={project.badgeLabel}
+              tone={project.badgeTone}
+              placement="surface"
+            />
+          ) : null}
         </div>
 
         {multiVersion ? (
@@ -660,7 +616,7 @@ export function ProjectDetail({
             className="mt-4 flex flex-wrap items-center gap-2"
           >
             <GitBranch
-              className="size-4 text-muted-foreground/60"
+              className="size-4 shrink-0 text-muted-foreground/60"
               aria-hidden="true"
             />
             {project.versions.map((item) => {
@@ -684,13 +640,19 @@ export function ProjectDetail({
             })}
           </div>
         ) : null}
+
+        <ProjectVersionActions
+          projectTitle={project.title}
+          version={version}
+          className="mt-5"
+        />
       </div>
 
       <div
         key={version.slug}
-        className="version-enter space-y-7 px-5 py-6 sm:px-7"
+        className="version-enter space-y-7 px-5 py-6 sm:px-7 lg:space-y-9 lg:px-10 lg:py-8"
       >
-        <p className="text-base leading-relaxed text-foreground/90">
+        <p className="max-w-4xl text-base leading-relaxed text-foreground/90">
           {project.summary}
         </p>
 
@@ -731,11 +693,11 @@ export function ProjectDetail({
                 Comparer {pair.from.label} / {pair.to.label}
               </button>
             </div>
-            <p className="font-mono text-[11px] text-muted-foreground">
-              {mode === "gallery"
-                ? `${version.screenshots.length} capture${version.screenshots.length > 1 ? "s" : ""} · ${version.label}`
-                : "Captures affichées côte à côte"}
-            </p>
+            {mode === "gallery" ? (
+              <p className="font-mono text-[11px] text-muted-foreground">
+                {`${version.screenshots.length} capture${version.screenshots.length > 1 ? "s" : ""} · ${version.label}`}
+              </p>
+            ) : null}
           </div>
         ) : null}
 
@@ -757,7 +719,6 @@ export function ProjectDetail({
         )}
 
         <VersionBody version={version} />
-        <VersionFooter project={project} version={version} />
       </div>
 
       {zoomed && version.screenshots.length > 0 ? (

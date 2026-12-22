@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { NativeAnchorHistory } from "@/components/shared/native-anchor-history";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import "./globals.css";
 
@@ -25,8 +27,7 @@ export const metadata: Metadata = {
   description: "Portfolio de Corentin Lanaud, développeur full-stack.",
 };
 
-// « modal » : fiche projet en modale (route interceptée @modal/(.)projets/[slug]).
-export default function RootLayout({ children, modal }: LayoutProps<"/">) {
+export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // next-themes pose la classe du thème sur <html> avant l'hydratation.
     <html
@@ -39,7 +40,10 @@ export default function RootLayout({ children, modal }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <ThemeProvider>
           {children}
-          {modal}
+          {/* usePathname : donnée d'URL, à isoler sous Suspense (cacheComponents). */}
+          <Suspense fallback={null}>
+            <NativeAnchorHistory />
+          </Suspense>
         </ThemeProvider>
       </body>
     </html>

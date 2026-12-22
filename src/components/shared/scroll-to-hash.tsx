@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { consumeScrollRestored } from "@/components/shared/history-scroll";
 
 /** Identifiant ciblé par l'ancre (« #projets » → « projets »), ou null si invalide. */
 export function hashTargetId(hash: string): string | null {
@@ -26,6 +27,8 @@ const MAX_WAIT_MS = 3000;
  */
 export function ScrollToHash() {
   useEffect(() => {
+    // Retour vers une position mémorisée (catalogue) : elle prime sur l'ancre.
+    if (consumeScrollRestored()) return;
     const id = hashTargetId(window.location.hash);
     if (!id) return;
     const started = performance.now();

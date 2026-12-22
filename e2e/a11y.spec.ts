@@ -35,16 +35,22 @@ test.describe("Accessibilité (axe)", () => {
       );
       await expectNoViolations(page, `accueil (${theme})`);
 
+      // Fiche atteinte depuis le catalogue (navigation client), puis en accès direct.
       await page
         .getByRole("link", { name: "Découvrir le projet Atlas Démo" })
         .click();
       await expect(
-        page.getByRole("dialog", { name: "Atlas Démo" }),
+        page.getByRole("heading", { level: 1, name: "Atlas Démo" }),
       ).toBeVisible();
-      await expectNoViolations(page, `modale projet (${theme})`);
+      await expectNoViolations(page, `fiche depuis le catalogue (${theme})`);
 
       await page.goto("/projets/atlas-demo");
       await expectNoViolations(page, `page projet (${theme})`);
+
+      await page
+        .getByRole("button", { name: "Comparer Version 1 / Version 2" })
+        .click();
+      await expectNoViolations(page, `comparateur (${theme})`);
     });
   }
 
@@ -73,7 +79,7 @@ test.describe("Clavier et mouvement", () => {
     await expect(skip).toBeInViewport();
   });
 
-  test("la modale piège le focus et le rend à l'ouverture", async ({
+  test("clavier : carte vers fiche, agrandissement piégé puis focus rendu", async ({
     page,
   }) => {
     await page.goto("/");
@@ -82,23 +88,33 @@ test.describe("Clavier et mouvement", () => {
     });
     await card.focus();
     await page.keyboard.press("Enter");
-    const dialog = page.getByRole("dialog", { name: "Atlas Démo" });
-    await expect(dialog).toBeVisible();
-    for (let index = 0; index < 25; index += 1) {
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Atlas Démo" }),
+    ).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    const zoom = page.getByRole("button", { name: "Agrandir la capture" });
+    await zoom.focus();
+    await page.keyboard.press("Enter");
+    const lightbox = page.getByRole("dialog", { name: /Capture agrandie/ });
+    await expect(lightbox).toBeVisible();
+    for (let index = 0; index < 10; index += 1) {
       await page.keyboard.press("Tab");
       // Après le dernier élément, le dialogue natif rend le focus à l'interface du
       // navigateur (activeElement = body) : seul un élément de la page dessous est une fuite.
-      const inside = await dialog.evaluate(
+      const inside = await lightbox.evaluate(
         (node) =>
           node.contains(document.activeElement) ||
           document.activeElement === document.body,
       );
-      expect(inside, `focus sorti de la modale après ${index + 1} Tab`).toBe(
-        true,
-      );
+      expect(
+        inside,
+        `focus sorti de l'agrandissement après ${index + 1} Tab`,
+      ).toBe(true);
     }
     await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
+    await expect(lightbox).toBeHidden();
+    await expect(zoom).toBeFocused();
   });
 
   test("prefers-reduced-motion : contenus visibles sans animation", async ({
