@@ -40,7 +40,10 @@
     "@prisma/config": {
       "effect": "3.22.1"
     },
-    "cross-spawn": "7.1.1"
+    "cross-spawn": "7.1.1",
+    "prisma": {
+      "mysql2": "3.26.1"
+    }
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
